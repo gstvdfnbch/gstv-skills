@@ -1,0 +1,14 @@
+{
+  "project": "Meu Projeto",
+  "timezone": "America/Sao_Paulo",
+  "statuses": {
+    "ideias":      {"label": "Ideias",                  "color": "#ec4899"},
+    "backlog":     {"label": "Backlog",                 "color": "#64748b"},
+    "refinamento": {"label": "Em refinamento",          "color": "#8b5cf6"},
+    "pronta":      {"label": "Pronta para desenvolver", "color": "#0d9488"},
+    "fila":        {"label": "Fila de desenvolvimento", "color": "#2563eb"},
+    "testar":      {"label": "Pronta para testar",      "color": "#d97706"},
+    "concluida":   {"label": "Concluída",               "color": "#16a34a"},
+    "descartada":  {"label": "Descartada",              "color": "#9ca3af"}
+  }
+}

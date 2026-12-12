@@ -1,0 +1,679 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Board</title>
+<style>
+  :root{
+    --bg:#f4f5f7; --panel:#fff; --ink:#1d2129; --muted:#6b7280; --line:#e3e6ea;
+    --accent:#3d7a3a; --radius:12px;
+    --c-ideias:#ec4899; --c-backlog:#64748b; --c-refinamento:#8b5cf6; --c-pronta:#0d9488; --c-fila:#2563eb; --c-testar:#d97706; --c-concluida:#16a34a; --c-descartada:#9ca3af;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{ --bg:#15171b; --panel:#1f2228; --ink:#e7e9ee; --muted:#9aa1ad; --line:#2e333b; --accent:#7cc36f; }
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%}
+  body{font:14px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);display:flex;flex-direction:column}
+  header{display:flex;align-items:center;gap:8px;padding:8px 16px;border-bottom:1px solid var(--line);background:var(--panel);flex-wrap:nowrap;white-space:nowrap;position:relative;z-index:5}
+  header h1{font-size:15px;margin:0 6px 0 0;font-weight:700;letter-spacing:-.01em}
+  header h1 span{color:var(--muted);font-weight:500}
+  header h1 #proj{color:var(--ink);font-weight:700}
+  .grow{flex:1}
+  input[type=search]{padding:5px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);width:210px;min-width:120px;font:inherit;font-size:13px}
+  select,button{font:inherit;font-size:13px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:5px 9px;cursor:pointer}
+  button.on{background:var(--ink);color:var(--panel);border-color:var(--ink)}
+  header .meta{overflow:hidden;text-overflow:ellipsis;min-width:0}
+  button:hover{border-color:var(--muted)}
+  .meta{color:var(--muted);font-size:12px}
+  .tagwrap{position:relative}
+  .tagbar{display:none;position:absolute;top:calc(100% + 6px);left:0;width:min(560px,90vw);max-height:60vh;overflow-y:auto;flex-wrap:wrap;gap:6px;padding:12px;border:1px solid var(--line);border-radius:var(--radius);background:var(--panel);box-shadow:0 10px 30px rgba(0,0,0,.15);align-items:center;white-space:normal;z-index:20}
+  .tagbar.open{display:flex}
+  .tagbar .label{color:var(--muted);font-size:12px;margin-right:4px}
+  .tag{display:inline-flex;align-items:center;gap:4px;font-size:11.5px;padding:2px 8px;border-radius:999px;border:1px solid transparent;white-space:nowrap;line-height:1.5}
+  .tagbar .tag{cursor:pointer;opacity:.75;user-select:none}
+  .tagbar .tag.on{opacity:1;box-shadow:0 0 0 2px var(--ink) inset}
+  .tagbar .tag .n{opacity:.6}
+  .tagbar .clear{font-size:12px;color:var(--muted);cursor:pointer;margin-left:6px;text-decoration:underline}
+  main{flex:1;display:flex;gap:12px;padding:12px 16px;overflow-x:auto;align-items:flex-start;min-height:0}
+  .col{flex:0 0 300px;background:color-mix(in srgb,var(--panel) 55%,transparent);border:1px solid var(--line);border-radius:var(--radius);display:flex;flex-direction:column;max-height:100%}
+  .col.collapsed{flex-basis:52px}
+  .col.collapsed .cards,.col.collapsed .col-head .count-label{display:none}
+  .col.collapsed .col-head{writing-mode:vertical-rl;padding:14px 0;align-items:center;justify-content:flex-start;height:100%}
+  .col-head{display:flex;align-items:center;gap:8px;padding:12px 14px;font-weight:650;border-bottom:1px solid var(--line);cursor:default}
+  .col-head .dot{width:9px;height:9px;border-radius:50%;flex:none}
+  .col-head .count{color:var(--muted);font-weight:500}
+  .col-head .toggle{margin-left:auto;border:none;background:none;color:var(--muted);padding:0 2px;font-size:12px}
+  .cards{min-height:90px;padding:10px;display:flex;flex-direction:column;gap:9px;overflow-y:auto}
+  .empty{color:var(--muted);font-size:12.5px;text-align:center;padding:18px 6px;border:1px dashed var(--line);border-radius:10px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:11px 12px;cursor:pointer;transition:transform .08s,box-shadow .12s;border-left:3px solid var(--line)}
+  .card:hover{box-shadow:0 4px 14px rgba(0,0,0,.08);transform:translateY(-1px)}
+  .card .top{display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--muted);margin-bottom:4px}
+  .card .title{font-weight:600;margin-bottom:5px}
+  .card .snip{color:var(--muted);font-size:12.5px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin-bottom:7px}
+  .card .tags{display:flex;gap:4px;flex-wrap:wrap}
+  .card .thumb{width:100%;height:96px;object-fit:cover;border-radius:7px;margin-bottom:7px;border:1px solid var(--line);image-rendering:pixelated}
+  .prio{font-weight:650;text-transform:uppercase;font-size:10px;letter-spacing:.04em;padding:1px 6px;border-radius:5px}
+  .prio.alta{background:#fee2e2;color:#b91c1c}.prio.media{background:#fef3c7;color:#92400e}.prio.baixa{background:#e5e7eb;color:#4b5563}
+  .ref{font-size:10.5px;padding:1px 6px;border-radius:5px;margin-left:auto}
+  .ref.nao-iniciado{color:var(--muted);border:1px solid var(--line)}
+  .ref.em-andamento{background:#dbeafe;color:#1d4ed8}
+  .ref.pronto{background:#dcfce7;color:#166534}
+  .imgcount{font-size:11px}
+  /* detalhe */
+  .overlay{position:fixed;inset:0;background:rgba(10,12,16,.38);display:none;z-index:10}
+  .overlay.open{display:block}
+  aside{position:fixed;top:0;right:0;bottom:0;width:min(760px,100vw);background:var(--panel);z-index:11;transform:translateX(100%);transition:transform .18s ease;display:flex;flex-direction:column;box-shadow:-10px 0 30px rgba(0,0,0,.15)}
+  aside.open{transform:none}
+  .d-head{padding:18px 24px 12px;border-bottom:1px solid var(--line)}
+  .d-head .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:12px;color:var(--muted)}
+  .d-head h2{margin:6px 0 8px;font-size:20px;letter-spacing:-.01em}
+  .d-head .close{margin-left:auto}
+  .status-pill{color:#fff;font-weight:600;font-size:11px;padding:2px 9px;border-radius:999px}
+  .d-nav{display:flex;gap:4px;flex-wrap:wrap;padding:8px 24px;border-bottom:1px solid var(--line)}
+  .d-nav a{font-size:12px;color:var(--muted);text-decoration:none;padding:3px 8px;border-radius:6px}
+  .d-nav a:hover{background:var(--bg);color:var(--ink)}
+  .d-nav a.missing{opacity:.45;text-decoration:line-through}
+  .d-body{padding:6px 24px 40px;overflow-y:auto;flex:1;position:relative}
+  .md h2{font-size:15.5px;margin:26px 0 8px;padding-bottom:5px;border-bottom:1px solid var(--line)}
+  .md h2.sec-objetivo,.md h2.sec-ideia{color:var(--accent)}
+  .md h3{font-size:13.5px;margin:18px 0 6px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
+  .md h4{font-size:13.5px;margin:14px 0 4px}
+  .md p{margin:7px 0}
+  .md ul,.md ol{margin:6px 0;padding-left:22px}
+  .md li{margin:3px 0}
+  .md li.task{list-style:none;margin-left:-20px}
+  .md li.task input{margin-right:6px}
+  .md code{background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:0 4px;font:12.5px ui-monospace,SFMono-Regular,Menlo,monospace}
+  .md pre{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px 12px;overflow-x:auto}
+  .md pre code{border:none;padding:0;background:none}
+  .md blockquote{margin:8px 0;padding:6px 12px;border-left:3px solid var(--line);color:var(--muted)}
+  .md img{max-width:100%;border-radius:8px;border:1px solid var(--line);cursor:zoom-in;image-rendering:pixelated;display:block;margin:8px 0}
+  .md table{border-collapse:collapse;margin:8px 0;font-size:13px}
+  .md th,.md td{border:1px solid var(--line);padding:5px 9px;text-align:left}
+  .md hr{border:none;border-top:1px solid var(--line);margin:16px 0}
+  .lightbox{position:fixed;inset:0;background:rgba(0,0,0,.85);display:none;align-items:center;justify-content:center;z-index:20;cursor:zoom-out}
+  .lightbox.open{display:flex}
+  .lightbox img{max-width:94vw;max-height:94vh;image-rendering:pixelated}
+  .noscript{padding:40px;text-align:center;color:var(--muted)}
+  .card[draggable=true]{cursor:grab}
+  .card.dragging{opacity:.35}
+  .col.over{border-color:var(--ink);background:color-mix(in srgb,var(--panel) 85%,transparent)}
+  .drop-line{height:3px;border-radius:3px;background:var(--ink);margin:-3px 2px}
+  .col.collapsed.over{border-width:2px}
+  .mode{font-size:12px;padding:3px 9px;border-radius:999px;border:1px solid var(--line);color:var(--muted)}
+  .mode.live{color:#166534;background:#dcfce7;border-color:#bbf7d0}
+  .toast{position:fixed;right:18px;bottom:18px;background:#b91c1c;color:#fff;padding:9px 14px;border-radius:10px;display:none;z-index:12}
+  .toast.show{display:block}
+
+  /* métricas */
+  .viz{--t-feature:#257de0;--t-correcao:#f47230;--t-melhoria:#00b894;--t-estudo:#f2a600;--t-ferramenta:#ee7fac;--grid:#e9ebef}
+  @media (prefers-color-scheme: dark){ .viz{--t-feature:#338ced;--t-correcao:#e76624;--t-melhoria:#00a888;--t-estudo:#d28e05;--t-ferramenta:#e24d8b;--grid:#2a2f37} }
+  #metrics{position:fixed;inset:0;background:var(--bg);z-index:15;display:none;flex-direction:column}
+  #metrics.open{display:flex}
+  #metrics .m-head{display:flex;align-items:center;gap:12px;padding:14px 20px;border-bottom:1px solid var(--line);background:var(--panel)}
+  #metrics .m-head h2{margin:0;font-size:17px}
+  #metrics .m-body{overflow-y:auto;padding:18px 20px 40px;display:grid;grid-template-columns:repeat(auto-fit,minmax(460px,1fr));gap:16px;align-content:start}
+  .m-card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:14px 16px}
+  .m-card.wide{grid-column:1/-1}
+  .m-card h3{margin:0 0 2px;font-size:14px}
+  .m-card .sub{color:var(--muted);font-size:12px;margin-bottom:10px}
+  .m-card .filters{display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap}
+  .m-card .filters button{font-size:12px;padding:3px 9px}
+  .m-card .filters button.on{background:var(--ink);color:var(--panel);border-color:var(--ink)}
+  .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+  .kpi{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:12px 14px}
+  .kpi .v{font-size:26px;font-weight:700;letter-spacing:-.02em}
+  .kpi .l{color:var(--muted);font-size:12px}
+  .legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin:2px 0 8px}
+  .legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+  .viz svg{display:block;max-width:100%;height:auto;overflow:visible}
+  .viz svg text{fill:var(--muted);font-size:11px}
+  .viz svg .lbl{fill:var(--ink)}
+  .viz svg .grid{stroke:var(--grid);stroke-width:1}
+  .viz svg [data-tip]{cursor:default}
+  .viz svg [data-tip]:hover{opacity:.8}
+  .m-card details{margin-top:8px;font-size:12px;color:var(--muted)}
+  .m-card details table{border-collapse:collapse;margin-top:6px;font-size:12px;color:var(--ink)}
+  .m-card details td,.m-card details th{border:1px solid var(--line);padding:3px 8px;text-align:left}
+  .m-empty{color:var(--muted);font-size:12.5px;padding:20px 0;text-align:center}
+  .vtip{position:fixed;pointer-events:none;background:var(--ink);color:var(--panel);font-size:12px;padding:6px 9px;border-radius:7px;z-index:30;display:none;max-width:320px;white-space:pre-line}
+</style>
+</head>
+<body>
+<header>
+  <h1><span id="proj">Projeto</span> <span>· Board</span></h1>
+  <input id="q" type="search" placeholder="Buscar (título, texto, ID)…">
+  <span class="tagwrap"><button id="tagsBtn" title="Filtrar por tags">#️⃣ Tags</button><div class="tagbar" id="tagbar"></div></span>
+  <select id="prio"><option value="">Prioridade</option><option value="alta">Alta</option><option value="media">Média</option><option value="baixa">Baixa</option></select>
+  <select id="ref"><option value="">Refinamento</option><option value="nao-iniciado">Não iniciado</option><option value="em-andamento">Em andamento</option><option value="pronto">Pronto</option></select>
+  <span class="grow"></span>
+  <span class="meta" id="gen"></span>
+  <button id="metricsBtn" title="Gráficos e métricas do board (M)">📊 Métricas</button>
+  <button id="guide" title="Guia de refinamento: o que precisa estar definido">📘 Guia</button>
+  <span class="mode" id="mode" title="">…</span>
+  <button id="reload" title="Recarregar (R)">↻</button>
+</header>
+<main id="board"><div class="noscript">Carregando… (se nada aparecer, rode <code>python3 Board/build.py</code>)</div></main>
+
+<div class="overlay" id="overlay"></div>
+<aside id="detail" aria-hidden="true">
+  <div class="d-head" id="dHead"></div>
+  <nav class="d-nav" id="dNav"></nav>
+  <div class="d-body md" id="dBody"></div>
+</aside>
+<div class="lightbox" id="lightbox"><img alt=""></div>
+<div class="toast" id="toast"></div>
+<section id="metrics" class="viz" aria-hidden="true">
+  <div class="m-head"><h2>Métricas do board</h2><span class="meta" id="mGen"></span><span class="grow"></span><button id="mClose" title="Fechar (Esc)">✕</button></div>
+  <div class="m-body" id="mBody"></div>
+</section>
+<div class="vtip" id="vtip"></div>
+
+<script src="data.js"></script>
+<script>
+(() => {
+  let DATA = window.BOARD || {tasks:[], statuses:{}};
+  const STATUS = DATA.statuses && Object.keys(DATA.statuses).length ? DATA.statuses
+    : {ideias:"Ideias",backlog:"Backlog",refinamento:"Em refinamento",pronta:"Pronta para desenvolver",fila:"Fila de desenvolvimento",testar:"Pronta para testar",concluida:"Concluída",descartada:"Descartada"};
+  const PRIO_RANK = {alta:0, media:1, baixa:2};
+  const PRIO_LABEL = {alta:"Alta", media:"Média", baixa:"Baixa"};
+  const REF_LABEL = {"nao-iniciado":"Refinar", "em-andamento":"Refinando", "pronto":"Refinada"};
+  const SECTIONS = ["Objetivo","Ideia","Decisões e regras","Perguntas em aberto","Técnica","Critérios de aceite","Histórico"];
+  const $ = s => document.querySelector(s);
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+  // Estado da UI: colunas recolhidas e filtros ficam salvos no navegador (localStorage);
+  // tags e tarefa aberta também vão no hash da URL.
+  // Nome do projeto e cores extras das colunas vêm do board.json (via data.js).
+  if (DATA.project){ document.title = DATA.project + " · Board"; const pj = document.getElementById("proj"); if (pj) pj.textContent = DATA.project; }
+  Object.entries(DATA.colors || {}).forEach(([k, v]) => document.documentElement.style.setProperty("--c-" + k, v));
+  const STORE = "board.ui.v1." + (DATA.project || "default");
+  const state = {q:"", tags:new Set(), prio:"", ref:"", collapsed:new Set(["descartada"])};
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORE) || "null");
+    if (saved){
+      if (Array.isArray(saved.collapsed)) state.collapsed = new Set(saved.collapsed);
+      if (typeof saved.prio === "string") state.prio = saved.prio;
+      if (typeof saved.ref === "string") state.ref = saved.ref;
+      if (Array.isArray(saved.tags)) state.tags = new Set(saved.tags);
+    }
+  } catch(_){}
+  const saveUI = () => { try { localStorage.setItem(STORE, JSON.stringify({collapsed:[...state.collapsed], prio:state.prio, ref:state.ref, tags:[...state.tags]})); } catch(_){} };
+  const fromHash = () => {
+    const p = new URLSearchParams(location.hash.slice(1));
+    if (p.get("tags")) state.tags = new Set(p.get("tags").split(","));
+    return p.get("task");
+  };
+  const toHash = (task) => {
+    const p = new URLSearchParams();
+    if (state.tags.size) p.set("tags", [...state.tags].join(","));
+    if (task) p.set("task", task);
+    history.replaceState(null, "", "#" + p.toString().replace(/%2C/g, ","));
+  };
+
+  // Cor estável por tag (qualquer tag nova ganha uma cor)
+  function tagColor(t){
+    let h = 0; for (const ch of t) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+    const hue = h % 360;
+    return {bg:`hsl(${hue} 70% 92%)`, fg:`hsl(${hue} 55% 30%)`, bd:`hsl(${hue} 50% 80%)`};
+  }
+  const tagHTML = t => { const c = tagColor(t); return `<span class="tag" style="background:${c.bg};color:${c.fg};border-color:${c.bd}">#${esc(t)}</span>`; };
+
+  // ---------- Markdown mínimo ----------
+  function inline(s){
+    s = esc(s);
+    s = s.replace(/`([^`]+)`/g, (_, c) => `<code>${c}</code>`);
+    s = s.replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, (_, a, u) => `<img src="${u}" alt="${a}" loading="lazy">`);
+    s = s.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_, a, u) => `<a href="${u}" target="_blank" rel="noopener">${a}</a>`);
+    s = s.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+    s = s.replace(/(^|[^*])\*([^*\s][^*]*)\*/g, "$1<em>$2</em>");
+    s = s.replace(/~~([^~]+)~~/g, "<del>$1</del>");
+    return s;
+  }
+  const slug = s => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");
+  function md(src){
+    const lines = src.replace(/\r/g,"").split("\n");
+    let out = [], i = 0;
+    const isBlockStart = l => /^(#{1,6}\s|```|>|\s*[-*+]\s|\s*\d+\.\s|\|)/.test(l) || /^\s*(---|\*\*\*)\s*$/.test(l);
+    while (i < lines.length){
+      let l = lines[i];
+      if (!l.trim()){ i++; continue; }
+      if (l.startsWith("```")){
+        const buf = []; i++;
+        while (i < lines.length && !lines[i].startsWith("```")) buf.push(lines[i++]);
+        i++; out.push(`<pre><code>${esc(buf.join("\n"))}</code></pre>`); continue;
+      }
+      let m = l.match(/^(#{1,6})\s+(.*)$/);
+      if (m){
+        const n = m[1].length, txt = m[2].trim();
+        const cls = n === 2 ? ` id="sec-${slug(txt)}" class="sec-${slug(txt)}"` : "";
+        out.push(`<h${n}${cls}>${inline(txt)}</h${n}>`); i++; continue;
+      }
+      if (/^\s*(---|\*\*\*)\s*$/.test(l)){ out.push("<hr>"); i++; continue; }
+      if (l.startsWith(">")){
+        const buf = [];
+        while (i < lines.length && lines[i].startsWith(">")) buf.push(lines[i++].replace(/^>\s?/, ""));
+        out.push(`<blockquote>${md(buf.join("\n"))}</blockquote>`); continue;
+      }
+      if (l.startsWith("|")){
+        const rows = [];
+        while (i < lines.length && lines[i].startsWith("|")) rows.push(lines[i++]);
+        const cells = r => r.replace(/^\||\|$/g,"").split("|").map(c => c.trim());
+        const body = rows.filter((r, k) => !(k === 1 && /^[\s|:-]+$/.test(r)));
+        let h = `<table><thead><tr>${cells(body[0]).map(c=>`<th>${inline(c)}</th>`).join("")}</tr></thead><tbody>`;
+        for (const r of body.slice(1)) h += `<tr>${cells(r).map(c=>`<td>${inline(c)}</td>`).join("")}</tr>`;
+        out.push(h + "</tbody></table>"); continue;
+      }
+      if (/^\s*([-*+]|\d+\.)\s/.test(l)){
+        const ordered = /^\s*\d+\./.test(l), tag = ordered ? "ol" : "ul", items = [];
+        while (i < lines.length && /^\s*([-*+]|\d+\.)\s/.test(lines[i])){
+          let it = lines[i++].replace(/^\s*([-*+]|\d+\.)\s/, "");
+          while (i < lines.length && /^\s{2,}\S/.test(lines[i]) && !/^\s*([-*+]|\d+\.)\s/.test(lines[i])) it += " " + lines[i++].trim();
+          items.push(it);
+        }
+        const lis = items.filter(t => t.trim()).map(t => {
+          const tm = t.match(/^\[( |x|X)\]\s*(.*)$/);
+          if (tm) return `<li class="task"><input type="checkbox" disabled ${tm[1] !== " " ? "checked" : ""}>${inline(tm[2])}</li>`;
+          return `<li>${inline(t)}</li>`;
+        });
+        if (lis.length) out.push(`<${tag}>${lis.join("")}</${tag}>`);
+        continue;
+      }
+      const buf = [];
+      while (i < lines.length && lines[i].trim() && !isBlockStart(lines[i])) buf.push(lines[i++]);
+      if (!buf.length){ buf.push(lines[i++]); }
+      out.push(`<p>${inline(buf.join(" "))}</p>`);
+    }
+    return out.join("\n");
+  }
+  const sectionText = (body, name) => {
+    const m = body.match(new RegExp(`^##\\s+${name}\\s*\\n([\\s\\S]*?)(?=^##\\s|$(?![\\s\\S]))`, "m"));
+    return m ? m[1].replace(/!\[[^\]]*\]\([^)]*\)/g,"").replace(/[#>*`_\[\]]/g,"").replace(/\s+/g," ").trim() : "";
+  };
+
+  // ---------- filtros ----------
+  const matches = t => {
+    if (state.prio && t.priority !== state.prio) return false;
+    if (state.ref && t.refinement !== state.ref) return false;
+    if (state.tags.size && ![...state.tags].every(tag => t.tags.includes(tag))) return false;
+    if (state.q){
+      const q = state.q.toLowerCase();
+      if (!(t.id + " " + t.title + " " + t.tags.join(" ") + " " + t.body).toLowerCase().includes(q)) return false;
+    }
+    return true;
+  };
+  const sortTasks = arr => arr.sort((a, b) =>
+    ((a.order ?? 1e9) - (b.order ?? 1e9)) || (PRIO_RANK[a.priority] - PRIO_RANK[b.priority]) || a.id.localeCompare(b.id, undefined, {numeric:true}));
+
+  function renderTagbar(){
+    const counts = {};
+    DATA.tasks.forEach(t => t.tags.forEach(tag => counts[tag] = (counts[tag] || 0) + 1));
+    const tags = Object.keys(counts).sort();
+    let h = `<span class="label">Tags:</span>`;
+    if (!tags.length) h += `<span class="meta">nenhuma ainda</span>`;
+    for (const tag of tags){
+      const c = tagColor(tag);
+      h += `<span class="tag ${state.tags.has(tag) ? "on" : ""}" data-tag="${esc(tag)}" style="background:${c.bg};color:${c.fg};border-color:${c.bd}">#${esc(tag)} <span class="n">${counts[tag]}</span></span>`;
+    }
+    if (state.tags.size) h += `<span class="clear" id="clearTags">limpar filtro</span>`;
+    $("#tagbar").innerHTML = h;
+    const b = $("#tagsBtn");
+    b.textContent = state.tags.size ? `#️⃣ Tags · ${state.tags.size}` : "#️⃣ Tags";
+    b.classList.toggle("on", state.tags.size > 0);
+    b.title = state.tags.size ? "Filtrando: " + [...state.tags].map(t => "#" + t).join(" ") : "Filtrar por tags";
+  }
+
+  function renderBoard(){
+    let h = "";
+    for (const [key, label] of Object.entries(STATUS)){
+      const all = DATA.tasks.filter(t => t.status === key);
+      const list = sortTasks(all.filter(matches));
+      const collapsed = state.collapsed.has(key);
+      const countTxt = list.length === all.length ? all.length : `${list.length}/${all.length}`;
+      h += `<section class="col ${collapsed ? "collapsed" : ""}" data-status="${key}">
+        <div class="col-head"><span class="dot" style="background:var(--c-${key})"></span>${esc(label)} <span class="count">${countTxt}</span>
+          <button class="toggle" data-toggle="${key}" title="${collapsed ? "Expandir" : "Recolher"}">${collapsed ? "▸" : "▾"}</button></div>
+        <div class="cards">${list.length ? list.map(card).join("") : `<div class="empty">${all.length ? "Nenhuma com esses filtros" : "Vazia"}</div>`}</div>
+      </section>`;
+    }
+    $("#board").innerHTML = h;
+  }
+  function card(t){
+    const snip = sectionText(t.body, "Objetivo");
+    const thumb = t.images.length ? `<img class="thumb" src="${esc(t.images[0])}" alt="" loading="lazy">` : "";
+    return `<article class="card" draggable="${READONLY ? "false" : "true"}" data-id="${esc(t.id)}" style="border-left-color:var(--c-${t.status})">
+      <div class="top"><b>${esc(t.id)}</b><span class="prio ${t.priority}">${PRIO_LABEL[t.priority] || t.priority}</span>
+        ${t.images.length ? `<span class="imgcount" title="imagens">🖼 ${t.images.length}</span>` : ""}
+        <span class="ref ${t.refinement}">${REF_LABEL[t.refinement] || t.refinement}</span></div>
+      ${thumb}
+      <div class="title">${esc(t.title)}</div>
+      ${snip ? `<div class="snip">${esc(snip)}</div>` : ""}
+      <div class="tags">${t.tags.map(tagHTML).join("")}</div>
+    </article>`;
+  }
+
+  // ---------- detalhe ----------
+  function openTask(id){
+    const t = DATA.tasks.find(x => x.id === id);
+    if (!t) return;
+    $("#dHead").innerHTML = `
+      <div class="row"><b>${esc(t.id)}</b>
+        <span class="status-pill" style="background:var(--c-${t.status})">${esc(STATUS[t.status] || t.status)}</span>
+        <span class="prio ${t.priority}">${PRIO_LABEL[t.priority] || t.priority}</span>
+        <span class="ref ${t.refinement}" style="margin-left:0">${REF_LABEL[t.refinement] || t.refinement}</span>
+        <button class="close" id="closeD" title="Fechar (Esc)">✕</button></div>
+      <h2>${esc(t.title)}</h2>
+      <div class="row">${t.tags.map(tagHTML).join("")}</div>
+      <div class="row" style="margin-top:8px">Criada ${esc(t.created)} · Atualizada ${esc(t.updated)} · <code>Board/${esc(t.file)}</code></div>`;
+    const present = (t.body.match(/^##\s+(.+)$/gm) || []).map(s => s.replace(/^##\s+/, "").trim());
+    const extra = present.filter(s => !SECTIONS.includes(s));
+    $("#dNav").innerHTML = [...SECTIONS, ...extra].map(s =>
+      `<a href="#" data-sec="sec-${slug(s)}" class="${present.includes(s) ? "" : "missing"}">${esc(s)}</a>`).join("");
+    $("#dBody").innerHTML = md(t.body);
+    $("#dBody").scrollTop = 0;
+    $("#overlay").classList.add("open");
+    $("#detail").classList.add("open");
+    $("#detail").setAttribute("aria-hidden", "false");
+    toHash(id);
+  }
+  function openGuide(){
+    $("#dHead").innerHTML = `<div class="row"><b>Guia</b><button class="close" id="closeD" title="Fechar (Esc)">✕</button></div>
+      <h2>Guia de refinamento</h2><div class="row"><code>Board/REFINAMENTO.md</code></div>`;
+    const heads = (DATA.guide.match(/^##\s+(.+)$/gm) || []).map(s => s.replace(/^##\s+/, "").trim());
+    $("#dNav").innerHTML = heads.map(s => `<a href="#" data-sec="sec-${slug(s)}">${esc(s)}</a>`).join("");
+    $("#dBody").innerHTML = DATA.guide ? md(DATA.guide.replace(/^#\s+.*\n/, "")) : "<p>Sem REFINAMENTO.md.</p>";
+    $("#dBody").scrollTop = 0;
+    $("#overlay").classList.add("open"); $("#detail").classList.add("open");
+  }
+  function closeTask(){
+    $("#overlay").classList.remove("open");
+    $("#detail").classList.remove("open");
+    $("#detail").setAttribute("aria-hidden", "true");
+    toHash(null);
+  }
+
+  // ---------- arrastar ----------
+  // (Arrastar fica desligado: board só leitura.)
+  // Board só leitura (sem servidor): mudanças nos .md entram com build.py.
+  let live = false, api = "", dragId = null, dropInfo = null;
+  const READONLY = true; // sem servidor: o board só lê o data.js (gerado pelo build.py a partir dos .md)
+  const columnIds = status => sortTasks(DATA.tasks.filter(t => t.status === status)).map(t => t.id);
+  function placeLocal(id, status, beforeId){
+    const ids = columnIds(status).filter(x => x !== id);
+    const at = beforeId && ids.includes(beforeId) ? ids.indexOf(beforeId) : ids.length;
+    ids.splice(at, 0, id);
+    const t = DATA.tasks.find(x => x.id === id);
+    const from = t.status; t.status = status;
+    ids.forEach((x, i) => DATA.tasks.find(y => y.id === x).order = i + 1);
+    return {from, ids};
+  }
+  function clearDrop(){
+    document.querySelectorAll(".drop-line").forEach(n => n.remove());
+    document.querySelectorAll(".col.over").forEach(n => n.classList.remove("over"));
+  }
+  const board = $("#board");
+  board.addEventListener("dragstart", e => {
+    const c = e.target.closest(".card"); if (!c) return;
+    if (READONLY || !live){
+      e.preventDefault();
+      if (!READONLY) toast("Servidor desligado: dois cliques em Board/Abrir board.command e recarregue.");
+      return;
+    }
+    dragId = c.dataset.id; c.classList.add("dragging");
+    e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", dragId);
+  });
+  board.addEventListener("dragend", () => {
+    document.querySelectorAll(".card.dragging").forEach(n => n.classList.remove("dragging"));
+    clearDrop(); dragId = null;
+  });
+  board.addEventListener("dragover", e => {
+    if (!dragId) return;
+    const col = e.target.closest(".col"); if (!col) return;
+    e.preventDefault(); e.dataTransfer.dropEffect = "move";
+    const cards = [...col.querySelectorAll(".card:not(.dragging)")];
+    const before = cards.find(c => { const r = c.getBoundingClientRect(); return e.clientY < r.top + r.height / 2; });
+    const key = col.dataset.status + "|" + (before ? before.dataset.id : "");
+    if (dropInfo && dropInfo.key === key) return;
+    clearDrop(); col.classList.add("over");
+    dropInfo = {key, status: col.dataset.status, beforeId: before ? before.dataset.id : null};
+    const list = col.querySelector(".cards");
+    if (list && !col.classList.contains("collapsed")){
+      const line = document.createElement("div"); line.className = "drop-line";
+      const empty = list.querySelector(".empty");
+      before ? list.insertBefore(line, before) : empty ? list.insertBefore(line, empty) : list.appendChild(line);
+    }
+  });
+  board.addEventListener("dragleave", e => {
+    if (!board.contains(e.relatedTarget)) { clearDrop(); dropInfo = null; }
+  });
+  board.addEventListener("drop", async e => {
+    if (!dragId || !dropInfo) return;
+    e.preventDefault();
+    const id = dragId, {status, beforeId} = dropInfo;
+    clearDrop(); dropInfo = null;
+    const prevStatus = DATA.tasks.find(t => t.id === id).status;
+    const {ids} = placeLocal(id, status, beforeId);
+    rerender();
+    {
+      try {
+        const r = await fetch(api + "/api/move", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({id, status, column:ids})});
+        const j = await r.json();
+        if (!r.ok || !j.ok) throw new Error(j.error || r.status);
+        DATA = j.board; rerender(); setGen();
+      } catch(err){
+        toast("Não salvou: " + err.message + " — recarregue a página.");
+      }
+    }
+  });
+  function toast(msg){ const t = $("#toast"); t.textContent = msg; t.classList.add("show"); setTimeout(() => t.classList.remove("show"), 5000); }
+
+  // ---------- eventos ----------
+  const rerender = () => { renderTagbar(); renderBoard(); };
+  $("#q").addEventListener("input", e => { state.q = e.target.value.trim(); renderBoard(); });
+  $("#prio").addEventListener("change", e => { state.prio = e.target.value; saveUI(); renderBoard(); });
+  $("#ref").addEventListener("change", e => { state.ref = e.target.value; saveUI(); renderBoard(); });
+  $("#prio").value = state.prio; $("#ref").value = state.ref;
+  $("#tagsBtn").addEventListener("click", e => { e.stopPropagation(); $("#tagbar").classList.toggle("open"); });
+  document.addEventListener("click", e => { if (!e.target.closest(".tagwrap")) $("#tagbar").classList.remove("open"); });
+  document.addEventListener("keydown", e => { if (e.key === "Escape") $("#tagbar").classList.remove("open"); });
+  $("#reload").addEventListener("click", () => location.reload());
+  $("#guide").addEventListener("click", openGuide);
+  $("#tagbar").addEventListener("click", e => {
+    e.stopPropagation();
+    if (e.target.id === "clearTags"){ state.tags.clear(); toHash(); saveUI(); rerender(); return; }
+    const el = e.target.closest("[data-tag]"); if (!el) return;
+    const tag = el.dataset.tag;
+    state.tags.has(tag) ? state.tags.delete(tag) : state.tags.add(tag);
+    toHash(); saveUI(); rerender();
+  });
+  $("#board").addEventListener("click", e => {
+    const tg = e.target.closest("[data-toggle]");
+    if (tg){ const k = tg.dataset.toggle; state.collapsed.has(k) ? state.collapsed.delete(k) : state.collapsed.add(k); saveUI(); renderBoard(); return; }
+    const c = e.target.closest(".card"); if (c) openTask(c.dataset.id);
+  });
+  $("#overlay").addEventListener("click", closeTask);
+  $("#dHead").addEventListener("click", e => { if (e.target.id === "closeD") closeTask(); });
+  $("#dNav").addEventListener("click", e => {
+    const a = e.target.closest("a"); if (!a) return; e.preventDefault();
+    const el = document.getElementById(a.dataset.sec);
+    if (el) $("#dBody").scrollTo({top: el.offsetTop - 10, behavior: "smooth"});
+  });
+  $("#dBody").addEventListener("click", e => {
+    if (e.target.tagName === "IMG"){ $("#lightbox img").src = e.target.src; $("#lightbox").classList.add("open"); }
+  });
+  $("#lightbox").addEventListener("click", () => $("#lightbox").classList.remove("open"));
+  document.addEventListener("keydown", e => {
+    if (e.key === "Escape"){ if ($("#lightbox").classList.contains("open")) $("#lightbox").classList.remove("open"); else closeTask(); }
+    if (e.key === "/" && document.activeElement !== $("#q")){ e.preventDefault(); $("#q").focus(); }
+    if ((e.key === "r" || e.key === "R") && !e.metaKey && !e.ctrlKey && document.activeElement.tagName !== "INPUT") location.reload();
+  });
+
+
+  // ---------- métricas ----------
+  // Tudo sai do data.js: type (cabeçalho), moves (Histórico "A → B") e fixes ("ajuste do teste").
+  const TYPES = DATA.types || {feature:"Feature",correcao:"Correção",melhoria:"Melhoria",estudo:"Estudo",ferramenta:"Ferramenta"};
+  const TYPE_KEYS = Object.keys(TYPES);
+  const ACTIVE = ["refinamento","pronta","fila","testar"];
+  const mState = {tagScope: "todas", allTags: false};
+  const tcol = k => `var(--t-${k})`;
+  const NS = "http://www.w3.org/2000/svg";
+  const fmtDay = d => d.slice(8,10) + "/" + d.slice(5,7);
+  function legend(keys){ return `<div class="legend">${keys.map(k => `<span><i style="background:${tcol(k)}"></i>${esc(TYPES[k] || k)}</span>`).join("")}</div>`; }
+  function table(head, rows){ return `<details><summary>Ver tabela</summary><table><tr>${head.map(h => `<th>${esc(h)}</th>`).join("")}</tr>${rows.map(r => `<tr>${r.map(c => `<td>${esc(String(c))}</td>`).join("")}</tr>`).join("")}</table></details>`; }
+  // retângulo com só a ponta arredondada (4px), presa na base
+  function barPath(x, y, w, h, horizontal, roundEnd){
+    const r = roundEnd ? Math.min(4, horizontal ? w : h, horizontal ? h / 2 : w / 2) : 0;
+    if (horizontal) return `M${x},${y}h${w - r}a${r},${r} 0 0 1 ${r},${r}v${h - 2 * r}a${r},${r} 0 0 1 -${r},${r}h-${w - r}z`;
+    return `M${x},${y + h}v-${h - r}a${r},${r} 0 0 1 ${r},-${r}h${w - 2 * r}a${r},${r} 0 0 1 ${r},${r}v${h - r}z`;
+  }
+  const ticks = max => { const step = max <= 5 ? 1 : max <= 12 ? 2 : max <= 30 ? 5 : 10; const out = []; for (let v = 0; v <= max; v += step) out.push(v); if (out[out.length - 1] < max) out.push(out[out.length - 1] + step); return out; };
+
+  // barras horizontais empilhadas por tipo (uma linha por categoria)
+  function hStack(rows, {labelW = 120, W = 560} = {}){
+    if (!rows.length) return `<div class="m-empty">Nada para mostrar.</div>`;
+    const rowH = 22, gap = 8, top = 4, H = top + rows.length * (rowH + gap) + 18;
+    const max = Math.max(...rows.map(r => r.total)), tk = ticks(max), xmax = tk[tk.length - 1];
+    const plotW = W - labelW - 30, sx = v => labelW + v / xmax * plotW;
+    let s = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img">`;
+    tk.forEach(v => s += `<line class="grid" x1="${sx(v)}" x2="${sx(v)}" y1="${top}" y2="${H - 18}"/><text x="${sx(v)}" y="${H - 4}" text-anchor="middle">${v}</text>`);
+    rows.forEach((r, i) => {
+      const y = top + i * (rowH + gap);
+      s += `<text class="lbl" x="${labelW - 8}" y="${y + rowH / 2 + 4}" text-anchor="end">${esc(r.label)}</text>`;
+      let x = sx(0); const segs = r.segs.filter(g => g.v > 0);
+      segs.forEach((g, j) => {
+        const w = g.v / xmax * plotW - (j < segs.length - 1 ? 2 : 0);
+        s += `<path d="${barPath(x, y, Math.max(w, 1), rowH, true, j === segs.length - 1)}" fill="${tcol(g.k)}" data-tip="${esc(r.label)}\n${esc(TYPES[g.k] || g.k)}: ${g.v}${g.ids ? "\n" + esc(g.ids.join(", ")) : ""}"/>`;
+        x += w + 2;
+      });
+      s += `<text class="lbl" x="${sx(r.total) + 6}" y="${y + rowH / 2 + 4}">${r.total}</text>`;
+    });
+    return s + `</svg>`;
+  }
+
+  // colunas empilhadas por tipo (uma por dia)
+  function vStack(days){
+    if (!days.length) return `<div class="m-empty">Nenhuma tarefa concluída ainda.</div>`;
+    const W = 1100, H = 230, L = 28, B = 26, top = 8;
+    const max = Math.max(1, ...days.map(d => d.total)), tk = ticks(max), ymax = tk[tk.length - 1];
+    const plotW = W - L - 6, plotH = H - B - top, slot = plotW / days.length, bw = Math.min(36, slot * .7);
+    const sy = v => top + plotH - v / ymax * plotH;
+    let s = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img">`;
+    tk.forEach(v => s += `<line class="grid" x1="${L}" x2="${W - 6}" y1="${sy(v)}" y2="${sy(v)}"/><text x="${L - 6}" y="${sy(v) + 4}" text-anchor="end">${v}</text>`);
+    const every = Math.ceil(days.length / 14);
+    days.forEach((d, i) => {
+      const x = L + i * slot + (slot - bw) / 2;
+      let base = sy(0); const segs = d.segs.filter(g => g.v > 0);
+      segs.forEach((g, j) => {
+        const h = g.v / ymax * plotH - (j < segs.length - 1 ? 2 : 0);
+        s += `<path d="${barPath(x, base - h, bw, Math.max(h, 1), false, j === segs.length - 1)}" fill="${tcol(g.k)}" data-tip="${fmtDay(d.day)} · ${esc(TYPES[g.k])}: ${g.v}\n${esc(g.ids.join(", "))}"/>`;
+        base -= h + 2;
+      });
+      if (d.total) s += `<text class="lbl" x="${x + bw / 2}" y="${base - 4}" text-anchor="middle">${d.total}</text>`;
+      if (i % every === 0) s += `<text x="${x + bw / 2}" y="${H - 8}" text-anchor="middle">${fmtDay(d.day)}</text>`;
+    });
+    return s + `</svg>`;
+  }
+
+  function dayRange(a, b){ const out = []; const d = new Date(a + "T12:00:00"), e = new Date(b + "T12:00:00"); while (d <= e){ out.push(d.toISOString().slice(0, 10)); d.setDate(d.getDate() + 1); } return out; }
+  const segsFor = list => TYPE_KEYS.map(k => { const ids = list.filter(t => (t.type || "feature") === k).map(t => t.id); return {k, v: ids.length, ids}; });
+  const reachedTest = t => t.status === "testar" || t.status === "concluida" || (t.moves || []).some(m => m.to === "testar");
+  const daysBetween = (a, b) => a && b ? Math.round((new Date(b + "T12:00:00") - new Date(a + "T12:00:00")) / 864e5) : null;
+
+  function renderMetrics(){
+    const all = DATA.tasks.filter(t => t.status !== "descartada");
+    const done = all.filter(t => t.status === "concluida");
+    const tested = all.filter(reachedTest);
+    const fixesTotal = tested.reduce((n, t) => n + (t.fixes || []).length, 0);
+    const leads = done.map(t => daysBetween(t.created, t.done)).filter(v => v != null);
+    const avg = a => a.length ? (a.reduce((x, y) => x + y, 0) / a.length) : 0;
+    const fmt1 = v => v.toLocaleString("pt-BR", {maximumFractionDigits: 1});
+
+    // 1. tags
+    const scopeList = mState.tagScope === "concluidas" ? done : mState.tagScope === "ativas" ? all.filter(t => ACTIVE.includes(t.status)) : all;
+    const tagMap = {};
+    scopeList.forEach(t => t.tags.forEach(g => (tagMap[g] = tagMap[g] || []).push(t)));
+    const tagRows = Object.entries(tagMap).map(([g, list]) => ({label: g, total: list.length, segs: segsFor(list)}))
+      .sort((a, b) => b.total - a.total || a.label.localeCompare(b.label));
+
+    // 2. concluídas por dia
+    const doneDates = done.map(t => t.done).filter(Boolean).sort();
+    const now = new Date(), today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+    const days = doneDates.length ? dayRange(doneDates[0], doneDates[doneDates.length - 1] > today ? doneDates[doneDates.length - 1] : today).map(day => {
+      const list = done.filter(t => t.done === day); return {day, total: list.length, segs: segsFor(list)};
+    }) : [];
+
+    // 3. retrabalho
+    const fixRows = tested.map(t => ({label: t.id, total: (t.fixes || []).length, segs: [{k: t.type || "feature", v: (t.fixes || []).length, ids: [t.title]}]}))
+      .sort((a, b) => b.total - a.total || a.label.localeCompare(b.label));
+
+    // 4. tempo até concluir
+    const leadRows = done.map(t => ({label: t.id, total: Math.max(daysBetween(t.created, t.done) || 0, 0), segs: [{k: t.type || "feature", v: Math.max(daysBetween(t.created, t.done) || 0, 0), ids: [t.title]}]}))
+      .sort((a, b) => b.total - a.total);
+
+    const scopeBtn = (k, l) => `<button data-scope="${k}" class="${mState.tagScope === k ? "on" : ""}">${l}</button>`;
+    $("#mBody").innerHTML = `
+      <div class="kpis wide m-wide" style="grid-column:1/-1">
+        <div class="kpi"><div class="v">${done.length}</div><div class="l">Concluídas</div></div>
+        <div class="kpi"><div class="v">${all.filter(t => ACTIVE.includes(t.status)).length}</div><div class="l">Em andamento (refinamento → testar)</div></div>
+        <div class="kpi"><div class="v">${all.filter(t => t.status === "testar").length}</div><div class="l">Aguardando teste</div></div>
+        <div class="kpi"><div class="v">${fixesTotal}</div><div class="l">Ajustes do teste (total)</div></div>
+        <div class="kpi"><div class="v">${tested.length ? fmt1(fixesTotal / tested.length) : "—"}</div><div class="l">Ajustes por tarefa testada</div></div>
+        <div class="kpi"><div class="v">${leads.length ? fmt1(avg(leads)) + " d" : "—"}</div><div class="l">Criada → concluída (média)</div></div>
+      </div>
+      <div class="m-card wide">
+        <h3>Tarefas por tag</h3><div class="sub">Quantas tarefas cada tag tem, separadas pelo tipo (feature × correção…). Descartadas ficam de fora.</div>
+        <div class="filters">${scopeBtn("todas", "Todas")}${scopeBtn("ativas", "Em andamento")}${scopeBtn("concluidas", "Concluídas")}</div>
+        ${legend(TYPE_KEYS)}${hStack(mState.allTags ? tagRows : tagRows.slice(0, 15), {W: 1000})}
+        ${tagRows.length > 15 ? `<div class="filters" style="margin-top:8px"><button data-alltags>${mState.allTags ? "Mostrar só as 15 maiores" : `Mostrar todas as ${tagRows.length} tags`}</button></div>` : ""}
+        ${table(["Tag", "Total", ...TYPE_KEYS.map(k => TYPES[k])], tagRows.map(r => [r.label, r.total, ...r.segs.map(g => g.v)]))}
+      </div>
+      <div class="m-card wide">
+        <h3>Concluídas por dia</h3><div class="sub">Dia em que a tarefa foi para "Concluída" (Histórico), por tipo.</div>
+        ${legend(TYPE_KEYS)}${vStack(days)}
+        ${table(["Dia", "Total", ...TYPE_KEYS.map(k => TYPES[k])], days.filter(d => d.total).map(d => [d.day, d.total, ...d.segs.map(g => g.v)]))}
+      </div>
+      <div class="m-card">
+        <h3>Retrabalho no teste</h3><div class="sub">Ajustes pedidos depois de a tarefa ir para "Pronta para testar" (<code>build.py fix</code>).</div>
+        ${legend([...new Set(tested.map(t => t.type || "feature"))])}${hStack(fixRows, {labelW: 60})}
+      </div>
+      <div class="m-card">
+        <h3>Dias de criada até concluída</h3><div class="sub">Por tarefa concluída (0 = no mesmo dia).</div>
+        ${legend([...new Set(done.map(t => t.type || "feature"))])}${hStack(leadRows, {labelW: 60})}
+      </div>`;
+    $("#mGen").textContent = DATA.generated ? `dados de ${DATA.generated}` : "";
+  }
+  function openMetrics(){ renderMetrics(); $("#metrics").classList.add("open"); $("#metrics").setAttribute("aria-hidden", "false"); }
+  function closeMetrics(){ $("#metrics").classList.remove("open"); $("#metrics").setAttribute("aria-hidden", "true"); $("#vtip").style.display = "none"; }
+  $("#metricsBtn").addEventListener("click", openMetrics);
+  $("#mClose").addEventListener("click", closeMetrics);
+  $("#mBody").addEventListener("click", e => { const b = e.target.closest("[data-scope]"); if (b){ mState.tagScope = b.dataset.scope; renderMetrics(); } if (e.target.closest("[data-alltags]")){ mState.allTags = !mState.allTags; renderMetrics(); } });
+  $("#mBody").addEventListener("mousemove", e => {
+    const el = e.target.closest("[data-tip]"), tip = $("#vtip");
+    if (!el){ tip.style.display = "none"; return; }
+    tip.textContent = el.dataset.tip; tip.style.display = "block";
+    tip.style.left = Math.min(e.clientX + 12, innerWidth - tip.offsetWidth - 8) + "px"; tip.style.top = (e.clientY + 14) + "px";
+  });
+  $("#mBody").addEventListener("mouseleave", () => $("#vtip").style.display = "none");
+  document.addEventListener("keydown", e => {
+    if (e.key === "Escape" && $("#metrics").classList.contains("open")){ e.stopImmediatePropagation(); closeMetrics(); }
+    if ((e.key === "m" || e.key === "M") && !e.metaKey && !e.ctrlKey && document.activeElement.tagName !== "INPUT") $("#metrics").classList.contains("open") ? closeMetrics() : openMetrics();
+  }, true);
+
+  function setGen(){ $("#gen").textContent = DATA.generated ? `Atualizado ${DATA.generated} · ${DATA.tasks.length} tarefas` : "Sem data.js — rode build.py"; }
+  setGen();
+  function setMode(){
+    const m = $("#mode");
+    m.textContent = READONLY ? "Somente leitura" : live ? "● Salvando nos arquivos" : "○ Servidor desligado";
+    m.classList.toggle("live", live);
+    m.title = "Só leitura: mostra os .md (via data.js). Para mover uma tarefa, peça ao Claude ou rode python3 Board/build.py move T-NNN <coluna>";
+  }
+  setMode();
+  const initial = fromHash();
+  rerender();
+  if (initial) openTask(initial);
+})();
+</script>
+</body>
+</html>
